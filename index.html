@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Women's History Matching Game</title>
+<style>
+  :root{ --primary:#4b3fb4; --accent:#eef1ff; --ok:#0f9d58; --bad:#c62828; --card:#ffffff; --zone:#f7fbff; --ink:#1f2633; }
+  body{font-family: Inter, Arial, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f2f7ff; margin:0; padding:24px; color:var(--ink)}
+  h1{color:var(--primary); text-align:center; margin:0 0 6px}
+  .sub{ text-align:center; color:#43536a; margin:0 0 18px;}
+  .game{max-width: 1100px; margin: 0 auto; background:#fff; border:3px solid var(--primary); border-radius:16px; padding:18px; box-shadow:0 6px 20px rgba(75,63,180,.12)}
+  .topbar{display:flex; align-items:center; gap:10px; justify-content:space-between; flex-wrap:wrap}
+  .btn{ background:var(--primary); color:#fff; border:0; border-radius:10px; padding:10px 14px; cursor:pointer; font-weight:700}
+  .btn.secondary{ background:#2a7f7a }
+  .btn.ghost{ background:transparent; color:var(--primary); border:2px solid var(--primary) }
+  .status{ font-weight:700; color:#24314b; min-height:1.5em }
+  .cols{ display:grid; grid-template-columns: 1fr 1fr; gap:18px; margin-top:14px }
+  .stack, .targets{ background:var(--accent); border:2px dashed var(--primary); border-radius:12px; padding:12px }
+  .stack h2, .targets h2{ margin:0 0 8px; color:#0a1b6a; font-size:18px }
+  .cards{ display:grid; grid-template-columns: 1fr; gap:10px; min-height: 520px }
+  @media (min-width: 860px){ .cards{ grid-template-columns: 1fr 1fr }}
+  .card{ background:var(--card); border:2px solid #cbd3ff; border-left:6px solid var(--primary); border-radius:12px; padding:10px 12px; cursor:grab; user-select:none; box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .card.dragging{ opacity:.6 }
+  .card.lock{ cursor:default; opacity:.95; border-color:#cfe8d4; border-left-color:var(--ok)}
+  .letter{ font-weight:800; color:var(--primary); margin-right:6px }
+  .targets-list{ display:grid; grid-template-columns: 1fr; gap:10px }
+  @media (min-width: 860px){ .targets-list{ grid-template-columns: 1fr 1fr }}
+  .zone{ background:var(--zone); border:2px dashed #9fb7ff; border-radius:14px; padding:8px 10px; min-height:68px; display:flex; align-items:center; justify-content:space-between; gap:10px }
+  .zone.hover{ outline:3px solid #9fb7ff }
+  .zone.correct{ border-color:#9bd3a8; background:#f2fbf4 }
+  .zone .label{ display:flex; align-items:center; gap:10px; font-weight:800; color:#123 }
+  .icon{ font-size:22px }
+  .avatar{ width:40px; height:40px; border-radius:50%; box-shadow:0 1px 4px rgba(0,0,0,.12); border:2px solid #fff }
+  .zone .drop-spot{ flex:1; display:flex; justify-content:flex-end; min-height:44px }
+  .shake{ animation: shake .3s }
+  @keyframes shake{ from{ transform:translateX(-3px)} 25%{ transform:translateX(3px)} 50%{ transform:translateX(-3px)} 75%{ transform:translateX(3px)} to{ transform:translateX(0)} }
+  .footer{ margin-top:12px; font-size:12px; color:#5a6b7b; text-align:center }
+  .theme-note{ font-size:12px; color:#5a6b7b; text-align:center; margin-top:8px }
+</style>
+</head>
+<body>
+  <h1>Match the Quote to the Woman</h1>
+  <p class="sub">Drag each quote card to the correct person — or tap to select, then tap a target to place it. Paraphrased quotes for classroom use.</p>
+
+  <div class="game" role="application" aria-label="Drag and drop matching game with avatars">
+    <div class="topbar">
+      <div class="status" id="status">Ready when you are! Drag a card to begin.</div>
+      <div class="actions">
+        <button class="btn" id="checkBtn">Check Answers</button>
+        <button class="btn secondary" id="shuffleBtn">Shuffle</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+      </div>
+    </div>
+
+    <div class="cols">
+      <section class="stack" aria-label="Quotes to drag">
+        <h2>Quotes</h2>
+        <div class="cards" id="cards"></div>
+      </section>
+
+      <section class="targets" aria-label="Targets: Women">
+        <h2>Women</h2>
+        <div class="targets-list" id="targets"></div>
+      </section>
+    </div>
+
+    <p class="footer">Tip: Works offline. Keyboard: press Enter/Space to select a card, then Enter/Space on a target to drop.</p>
+    <p class="theme-note">Colors set to Indigo + Teal. Want your school colors? I can switch the theme.</p>
+  </div>
+
+<script>
+const ANSWERS = {
+  'A': { quote:'Uncovering hidden truths was worth any risk.', person:'Nellie Bly', icon:'🔎' },
+  'B': { quote:'A woman should follow her heart, not society\'s limits.', person:'Jane Austen', icon:'✒️' },
+  'C': { quote:'Serving underserved patients was my calling.', person:'Rebecca Lee Crumpler', icon:'🩺' },
+  'D': { quote:'Fear fades when we seek understanding.', person:'Marie Curie', icon:'⚛️' },
+  'E': { quote:'Success comes from persistence, not luck.', person:'Lucille Ball', icon:'🎭' },
+  'F': { quote:'Pain never stopped my creative spirit.', person:'Frida Kahlo', icon:'🎨' },
+  'G': { quote:'Begin boldly—even when others doubt you.', person:'Amelia Earhart', icon:'✈️' },
+  'H': { quote:'Once I found the path to freedom, I never turned back.', person:'Harriet Tubman', icon:'🕯️' },
+  'I': { quote:'Innovation grows from curiosity and defying expectations.', person:'Hedy Lamarr', icon:'💡' },
+  'J': { quote:'My mission was to prove women belonged in medicine.', person:'Elizabeth Blackwell', icon:'🩺' }
+};
+
+const AVATAR_COLORS = {
+  'Nellie Bly':'#ff7e6b','Jane Austen':'#7b9cff','Rebecca Lee Crumpler':'#23b5a9','Marie Curie':'#ffd166','Lucille Ball':'#ff5ca8','Frida Kahlo':'#48ca7f','Amelia Earhart':'#7e9b94','Harriet Tubman':'#9b6bff','Hedy Lamarr':'#ffa94d','Elizabeth Blackwell':'#2ec4ff'}
+
+function initials(name){ return name.split(/\s+/).map(s=>s[0]).slice(0,2).join('').toUpperCase(); }
+function avatarDataURI(name){ const bg = AVATAR_COLORS[name] || '#cbd3ff'; const text = initials(name); const svg = encodeURIComponent(`<?xml version="1.0"?><svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='${bg}'/><stop offset='100%' stop-color='#ffffff' stop-opacity='0.2'/></linearGradient></defs><circle cx='40' cy='40' r='38' fill='url(#g)' stroke='white' stroke-width='2'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-family='Inter, Arial, sans-serif' font-weight='800' font-size='28' fill='#17223a'>${text}</text></svg>`); return `data:image/svg+xml;utf8,${svg}`; }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]];} return arr }
+let selectedCard = null;
+function render(){ const letters = Object.keys(ANSWERS); const cardsWrap = document.getElementById('cards'); const targetsWrap = document.getElementById('targets'); cardsWrap.innerHTML=''; targetsWrap.innerHTML=''; shuffle([...letters]).forEach(L=>{ const card=document.createElement('div'); card.className='card'; card.tabIndex=0; card.draggable=true; card.dataset.letter=L; card.setAttribute('aria-grabbed','false'); card.innerHTML = `<span class="letter">${L}.</span> ${ANSWERS[L].quote}`; card.addEventListener('dragstart', e=>{ card.classList.add('dragging'); e.dataTransfer.setData('text/plain', L);}); card.addEventListener('dragend', ()=> card.classList.remove('dragging')); card.addEventListener('click',()=>selectCard(card)); card.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); selectCard(card);} }); cardsWrap.appendChild(card); }); shuffle([...letters]).forEach(L=>{ const zone=document.createElement('div'); zone.className='zone'; zone.tabIndex=0; zone.dataset.person=ANSWERS[L].person; zone.dataset.accept=L; zone.setAttribute('aria-label',`Target: ${ANSWERS[L].person}`); const left=document.createElement('div'); left.className='label'; const img=document.createElement('img'); img.className='avatar'; img.alt=`${ANSWERS[L].person} avatar`; img.src=avatarDataURI(ANSWERS[L].person); const icon=document.createElement('span'); icon.className='icon'; icon.textContent=ANSWERS[L].icon; const nameSpan=document.createElement('span'); nameSpan.textContent=ANSWERS[L].person; left.appendChild(img); left.appendChild(icon); left.appendChild(nameSpan); const spot=document.createElement('div'); spot.className='drop-spot'; spot.innerHTML='<em style="color:#7a8aa0">Drop here</em>'; zone.appendChild(left); zone.appendChild(spot); zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.add('hover'); }); zone.addEventListener('dragleave', ()=> zone.classList.remove('hover')); zone.addEventListener('drop', e=>{ e.preventDefault(); zone.classList.remove('hover'); const L=e.dataTransfer.getData('text/plain'); attemptPlace(L, zone); }); zone.addEventListener('click', ()=>{ if(selectedCard){ attemptPlace(selectedCard.dataset.letter, zone);} }); zone.addEventListener('keydown', e=>{ if((e.key==='Enter'||e.key===' ') && selectedCard){ e.preventDefault(); attemptPlace(selectedCard.dataset.letter, zone);} }); targetsWrap.appendChild(zone); }); setStatus('Ready when you are! Drag a card to begin.'); }
+function selectCard(card){ if(selectedCard===card){ card.classList.remove('dragging'); card.setAttribute('aria-grabbed','false'); selectedCard=null; setStatus('Selection cleared.'); return;} document.querySelectorAll('.card').forEach(c=>{ c.classList.remove('dragging'); c.setAttribute('aria-grabbed','false'); }); selectedCard=card; card.classList.add('dragging'); card.setAttribute('aria-grabbed','true'); setStatus(`Selected quote ${card.dataset.letter}. Choose a target.`); }
+function attemptPlace(letter, zone){ const card=document.querySelector(`.card[data-letter="${letter}"]`); if(!card||card.classList.contains('lock')) return; const accept=zone.dataset.accept; if(letter===accept){ const spot=zone.querySelector('.drop-spot'); spot.innerHTML=''; zone.classList.add('correct'); card.classList.add('lock'); card.draggable=false; card.setAttribute('aria-grabbed','false'); card.style.margin='0'; spot.appendChild(card); selectedCard=null; setStatus(`Nice! ${ANSWERS[letter].person} matched.`); }else{ zone.classList.add('shake'); setTimeout(()=>zone.classList.remove('shake'),350); setStatus('Not a match — try another target.'); } }
+function checkAnswers(){ const total = Object.keys(ANSWERS).length; let placed=0; document.querySelectorAll('.zone').forEach(z=>{ const spot=z.querySelector('.drop-spot'); if(spot.querySelector('.card')) placed++; }); if(placed===total){ setStatus(`All done! You matched ${total} out of ${total}. ✅ Great job!`); return;} setStatus(`Progress: ${placed} of ${total} matched. Keep going!`);} 
+function shuffleAll(){ render(); } function resetAll(){ render(); } function setStatus(msg){ document.getElementById('status').textContent = msg; }
+window.addEventListener('DOMContentLoaded', ()=>{ document.getElementById('checkBtn').addEventListener('click', checkAnswers); document.getElementById('shuffleBtn').addEventListener('click', shuffleAll); document.getElementById('resetBtn').addEventListener('click', resetAll); render(); });
+</script>
+</body>
+</html>
